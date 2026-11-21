@@ -78,7 +78,7 @@ export const ProfileScreen: React.FC<Props> = ({route}) => {
 
   useEffect(() => {
     if (!user || user.isGuest) return;
-    fetchProfile().then(setProfile).catch(() => {});
+    fetchProfile().then(setProfile).catch(e => console.warn('[Profile] fetch failed:', e?.message));
   }, [user?.uid]);
 
   const PROVIDER_LABEL_KEY: Record<AuthProvider, string> = {

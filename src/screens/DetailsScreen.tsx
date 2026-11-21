@@ -333,7 +333,7 @@ export const DetailsScreen: React.FC = () => {
           if (data.mal_season) setMalSeason(data.mal_season);
         }
       })
-      .catch(() => {})
+      .catch(e => console.warn('[Details] error:', e?.message))
       .finally(() => setRatingLoading(false));
   }, [item?.id, category]);
 
@@ -398,7 +398,7 @@ export const DetailsScreen: React.FC = () => {
             });
             if (Object.keys(map).length > 0) setEpisodeViews(map);
             setDetailsCache(category, item.id, {episodeViews: map});
-          }).catch(() => {});
+          }).catch(e => console.warn('[Details] async error:', e?.message));
           setLoadingEps(false);
           return;
         }
@@ -488,10 +488,10 @@ export const DetailsScreen: React.FC = () => {
             });
             if (Object.keys(map).length > 0) setEpisodeViews(map);
             setDetailsCache(category, item.id, {episodeViews: map});
-          }).catch(() => {});
+          }).catch(e => console.warn('[Details] async error:', e?.message));
         }
       })
-      .catch(() => {})
+      .catch(e => console.warn('[Details] error:', e?.message))
       .finally(() => setLoadingEps(false));
   }, [item?.id, category]);
 

@@ -594,7 +594,7 @@ export const HomeScreen: React.FC = () => {
         }
       };
       loadMostViewed();
-      retrySyncViews().catch(() => {});
+      retrySyncViews().catch(e => console.warn('[Home] view sync retry failed:', e?.message));
     } catch (err: any) {
       setError(err.message || 'Failed to load');
     } finally {

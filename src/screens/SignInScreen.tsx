@@ -45,8 +45,8 @@ export function getFriendlyError(e: any, provider: string): string {
 export function useAuthSuccess(onSuccess?: (user: AbdoUser) => void) {
   const navigation = useNavigation<any>();
   return (user: AbdoUser) => {
-    fetchCollections().catch(() => {});
-    initFCM().catch(() => {});
+    fetchCollections().catch(e => console.warn('[SignIn] fetchCollections failed:', e?.message));
+    initFCM().catch(e => console.warn('[SignIn] initFCM failed:', e?.message));
     if (onSuccess) onSuccess(user);
     // navigation.goBack() only pops one level — fine from SignInScreen itself,
     // but broken when called from EmailSignInScreen/PhoneSignInScreen (two

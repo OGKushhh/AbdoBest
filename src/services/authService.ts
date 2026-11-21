@@ -150,7 +150,7 @@ export async function signOut(): Promise<void> {
   // Sign out from Google if that was the provider
   try {
     const isGoogleUser = user.providerData.some(p => p.providerId === 'google.com');
-    if (isGoogleUser) { try { await GoogleSignin.revokeAccess(); } catch {} await GoogleSignin.signOut(); }
+    if (isGoogleUser) { try { await GoogleSignin.revokeAccess(); } catch(e) { console.warn('[Auth] revokeAccess failed:', e); } await GoogleSignin.signOut(); }
   } catch { /* ignore */ }
 
   await auth().signOut();

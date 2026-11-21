@@ -142,7 +142,7 @@ export function setupForegroundHandler(
     const body  = remoteMessage.notification?.body  ?? '';
     const data  = (remoteMessage.data ?? {}) as Record<string, string>;
     console.log('[FCM] Foreground message:', title, body);
-    syncContentFromPush(data).catch(() => {});
+    syncContentFromPush(data).catch(e => console.warn('[FCM] sync failed:', e?.message));
     onNotification(title, body, data);
   });
 }
@@ -158,7 +158,7 @@ export function setupNotificationOpenedHandler(
   messaging().onNotificationOpenedApp(remoteMessage => {
     const data = (remoteMessage.data ?? {}) as Record<string, string>;
     console.log('[FCM] Notification opened app from background:', data);
-    syncContentFromPush(data).catch(() => {});
+    syncContentFromPush(data).catch(e => console.warn('[FCM] sync failed:', e?.message));
     onTap(data);
   });
 
@@ -169,7 +169,7 @@ export function setupNotificationOpenedHandler(
       if (remoteMessage) {
         const data = (remoteMessage.data ?? {}) as Record<string, string>;
         console.log('[FCM] App launched from notification:', data);
-        syncContentFromPush(data).catch(() => {});
+        syncContentFromPush(data).catch(e => console.warn('[FCM] sync failed:', e?.message));
         onTap(data);
       }
     });

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 import {
   View, StyleSheet, Text, TouchableOpacity, Switch,
   Linking, ActivityIndicator, Image, ScrollView, Modal,
-  Dimensions, Platform,
+  Dimensions, Platform, I18nManager,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
@@ -92,7 +92,7 @@ export const SettingsScreen: React.FC = () => {
 
   React.useEffect(() => {
     if (currentUser && !currentUser.isGuest) {
-      fetchProfile().then(p => setProfileName(p.name || null)).catch(() => {});
+      fetchProfile().then(p => setProfileName(p.name || null)).catch(e => console.warn('[Settings] profile fetch failed:', e?.message));
     } else {
       setProfileName(null);
     }
@@ -149,6 +149,11 @@ export const SettingsScreen: React.FC = () => {
   const toggleLanguage = useCallback(() => {
     const newLang = settings.language === 'ar' ? 'en' : 'ar';
     updateSetting('language', newLang);
+    // Tell React Native's layout system to switch RTL/LTR — without this,
+    // only the i18n strings change but the layout stays in the old direction.
+    // On Android this takes effect immediately. On iOS it requires a restart
+    // (the user will see the layout flip on next app launch).
+    I18nManager.forceRTL(newLang === 'ar');
     i18n.changeLanguage(newLang);
   }, [settings.language, updateSetting, i18n]);
 
