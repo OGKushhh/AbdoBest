@@ -25,19 +25,8 @@ const {width: SCREEN_WIDTH, height: SCREEN_HEIGHT} = Dimensions.get('window');
 // 700px height is considered "small" and gets tighter spacing.
 const IS_SMALL_SCREEN = SCREEN_HEIGHT < 700;
 const MODAL_PADDING = IS_SMALL_SCREEN ? 16 : 20;
-const HEADER_MARGIN = IS_SMALL_SCREEN ? 12 : 16;
-const ICON_SIZE = IS_SMALL_SCREEN ? 48 : 56;
 
 // ── Lightweight markdown parser for GitHub release changelogs ────────────────
-// Handles the most common markdown patterns found in release notes:
-//   ## Header      → bold, larger text
-//   ### Subheader  → bold, medium text
-//   - item / * item → bullet point with proper indentation
-//   **bold**       → bold (stripped, rendered as bold Text)
-//   `code`         → stripped of backticks
-//   ``` blocks     → skipped (code fences)
-//   Regular text   → paragraph
-// No external dependency — just string parsing + React Native components.
 interface ChangelogBlock {
   type: 'header' | 'subheader' | 'bullet' | 'paragraph';
   content: string;
@@ -58,25 +47,22 @@ function parseChangelog(markdown: string): ChangelogBlock[] {
     }
   };
 
-  // Strip inline markdown: **bold** → bold, *italic* → italic, `code` → code
   const stripInline = (text: string): string =>
     text
       .replace(/\*\*(.+?)\*\*/g, '$1')
       .replace(/\*(.+?)\*/g, '$1')
       .replace(/`(.+?)`/g, '$1')
-      .replace(/\[(.+?)\]\(.+?\)/g, '$1') // [text](url) → text
+      .replace(/\[(.+?)\]\(.+?\)/g, '$1')
       .trim();
 
   for (const line of lines) {
     const trimmed = line.trim();
 
-    // Toggle code fence
     if (trimmed.startsWith('```')) {
       inCodeFence = !inCodeFence;
       flushBullets();
       continue;
     }
-    // Skip content inside code fences
     if (inCodeFence) continue;
 
     if (!trimmed) {
@@ -129,33 +115,44 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.overlay}>
         <View style={styles.modal}>
-          {/* Header */}
-          <View style={[styles.header, {marginBottom: HEADER_MARGIN}]}>
-            <View style={[styles.iconContainer, {width: ICON_SIZE, height: ICON_SIZE, borderRadius: ICON_SIZE / 2, marginBottom: IS_SMALL_SCREEN ? 8 : 12}]}>
-              <Image source={require('../../assets/icons/sync.png')} style={{width: ICON_SIZE * 0.5, height: ICON_SIZE * 0.5, tintColor: Colors.dark.primary}} />
-            </View>
-            <Text style={styles.title}>{t('update_available')}</Text>
-            <Text style={styles.subtitle}>{t('update_description')}</Text>
-          </View>
 
-          {/* Version info */}
-          <View style={[styles.versionRow, {marginBottom: IS_SMALL_SCREEN ? 10 : 14}]}>
-            <View style={styles.versionBox}>
-              <Text style={styles.versionLabel}>{t('current_version')}</Text>
-              <Text style={styles.versionValue}>v{currentVersion}</Text>
+          {/* ── Scrollable body: header + version + changelog + date ── */}
+          {/* Everything above the buttons is in a ScrollView. On tall screens
+              it doesn't scroll. On small screens the user scrolls the content
+              but the buttons below are always visible — they're OUTSIDE the
+              ScrollView, pinned at the bottom of the modal. */}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            {/* Header */}
+            <View style={styles.header}>
+              <View style={styles.iconContainer}>
+                <Image source={require('../../assets/icons/sync.png')} style={{width: 28, height: 28, tintColor: Colors.dark.primary}} />
+              </View>
+              <Text style={styles.title}>{t('update_available')}</Text>
+              <Text style={styles.subtitle}>{t('update_description')}</Text>
             </View>
-            <Image source={require('../../assets/icons/arrow.png')} style={{width: 18, height: 18, tintColor: Colors.dark.textMuted}} />
-            <View style={[styles.versionBox, styles.versionBoxNew]}>
-              <Text style={styles.versionLabel}>{t('latest_version')}</Text>
-              <Text style={[styles.versionValue, {color: Colors.dark.primary}]}>v{release.version}</Text>
-            </View>
-          </View>
 
-          {/* Changelog — flex: 1 so it shrinks to fit, buttons always visible */}
-          {release.changelog && (
-            <View style={styles.changelogContainer}>
-              <Text style={styles.changelogTitle}>{t('update_changelog')}</Text>
-              <ScrollView style={styles.changelogScroll} showsVerticalScrollIndicator={false}>
+            {/* Version info */}
+            <View style={styles.versionRow}>
+              <View style={styles.versionBox}>
+                <Text style={styles.versionLabel}>{t('current_version')}</Text>
+                <Text style={styles.versionValue}>v{currentVersion}</Text>
+              </View>
+              <Image source={require('../../assets/icons/arrow.png')} style={{width: 18, height: 18, tintColor: Colors.dark.textMuted}} />
+              <View style={[styles.versionBox, styles.versionBoxNew]}>
+                <Text style={styles.versionLabel}>{t('latest_version')}</Text>
+                <Text style={[styles.versionValue, {color: Colors.dark.primary}]}>v{release.version}</Text>
+              </View>
+            </View>
+
+            {/* Changelog — inline, no separate ScrollView (the body ScrollView handles scrolling) */}
+            {release.changelog && (
+              <View style={styles.changelogContainer}>
+                <Text style={styles.changelogTitle}>{t('update_changelog')}</Text>
                 {parseChangelog(release.changelog).map((block, i) => {
                   switch (block.type) {
                     case 'header':
@@ -178,48 +175,51 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                       return <Text key={i} style={styles.clParagraph}>{block.content}</Text>;
                   }
                 })}
-              </ScrollView>
-            </View>
-          )}
-
-          {/* Date */}
-          <Text style={styles.dateText}>
-            {formatDate(release.publishedAt)}
-          </Text>
-
-          {/* Actions */}
-          {downloading ? (
-            <View style={styles.progressContainer}>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, {width: `${progress?.percent ?? 0}%`}]} />
               </View>
-              <View style={styles.progressLabelRow}>
-                <Text style={styles.progressPercent}>{progress?.percent ?? 0}%</Text>
-                {!!progress?.bytesPerSecond && (
-                  <Text style={styles.progressSpeed}>{formatBytes(progress.bytesPerSecond)}/s</Text>
-                )}
-              </View>
-            </View>
-          ) : (
-            <>
-              <TouchableOpacity
-                style={[styles.downloadButton, {paddingVertical: IS_SMALL_SCREEN ? 11 : 14}]}
-                onPress={() => onDownload(release.downloadUrl)}
-              >
-                <Image source={require('../../assets/icons/download-to-storage-drive.png')} style={{width: 20, height: 20, tintColor: '#fff'}} />
-                <Text style={[styles.downloadButtonText, {fontSize: IS_SMALL_SCREEN ? 14 : Typography.sizes.lg}]}>{t('download_update')}</Text>
-              </TouchableOpacity>
+            )}
 
-              <View style={styles.bottomRow}>
-                <TouchableOpacity style={styles.skipButton} onPress={() => onSkip(release.version)}>
-                  <Text style={styles.skipText}>{t('skip_version')}</Text>
+            {/* Date */}
+            <Text style={styles.dateText}>
+              {formatDate(release.publishedAt)}
+            </Text>
+          </ScrollView>
+
+          {/* ── Fixed actions — always visible, OUTSIDE the ScrollView ── */}
+          <View style={styles.actionsContainer}>
+            {downloading ? (
+              <View style={styles.progressContainer}>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, {width: `${progress?.percent ?? 0}%`}]} />
+                </View>
+                <View style={styles.progressLabelRow}>
+                  <Text style={styles.progressPercent}>{progress?.percent ?? 0}%</Text>
+                  {!!progress?.bytesPerSecond && (
+                    <Text style={styles.progressSpeed}>{formatBytes(progress.bytesPerSecond)}/s</Text>
+                  )}
+                </View>
+              </View>
+            ) : (
+              <>
+                <TouchableOpacity
+                  style={styles.downloadButton}
+                  onPress={() => onDownload(release.downloadUrl)}
+                >
+                  <Image source={require('../../assets/icons/download-to-storage-drive.png')} style={{width: 20, height: 20, tintColor: '#fff'}} />
+                  <Text style={styles.downloadButtonText}>{t('download_update')}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.laterButton} onPress={onDismiss}>
-                  <Text style={styles.laterText}>{t('later')}</Text>
-                </TouchableOpacity>
-              </View>
-            </>
-          )}
+
+                <View style={styles.bottomRow}>
+                  <TouchableOpacity style={styles.skipButton} onPress={() => onSkip(release.version)}>
+                    <Text style={styles.skipText}>{t('skip_version')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.laterButton} onPress={onDismiss}>
+                    <Text style={styles.laterText}>{t('later')}</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+
         </View>
       </View>
     </Modal>
@@ -234,21 +234,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 24,
   },
+  // Modal: no padding — padding is on the body + actions individually
   modal: {
     width: SCREEN_WIDTH - 48,
     backgroundColor: Colors.dark.surface,
     borderRadius: 20,
-    padding: MODAL_PADDING,
     maxHeight: SCREEN_HEIGHT * 0.82,
     overflow: 'hidden',
   },
+  // Scrollable body — takes all space above the actions
+  body: {
+    flex: 1,
+  },
+  bodyContent: {
+    padding: MODAL_PADDING,
+    paddingBottom: 8,
+  },
   header: {
     alignItems: 'center',
+    marginBottom: 16,
   },
   iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: `${Colors.dark.primary}20`,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: `${Colors.dark.primary}20`,
+    marginBottom: 10,
   },
   title: {
     color: Colors.dark.text,
@@ -265,11 +278,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 14,
   },
   versionBox: {
     backgroundColor: Colors.dark.background,
     borderRadius: 12,
-    padding: 12,
+    padding: 10,
     alignItems: 'center',
     flex: 1,
   },
@@ -287,13 +301,13 @@ const styles = StyleSheet.create({
     fontSize: Typography.sizes.lg,
     fontWeight: Typography.weights.bold,
   },
+  // Changelog — no flex, no maxHeight, no inner ScrollView
+  // The body ScrollView handles scrolling. This container just styles the box.
   changelogContainer: {
     backgroundColor: Colors.dark.background,
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
-    flex: 1,
-    minHeight: 60,
   },
   changelogTitle: {
     color: Colors.dark.textSecondary,
@@ -301,10 +315,6 @@ const styles = StyleSheet.create({
     fontWeight: Typography.weights.semibold,
     marginBottom: 8,
   },
-  changelogScroll: {
-    flex: 1,
-  },
-  // ── Markdown-rendered changelog styles ──
   clHeader: {
     color: Colors.dark.text,
     fontSize: 15,
@@ -355,7 +365,14 @@ const styles = StyleSheet.create({
     color: Colors.dark.textMuted,
     fontSize: Typography.sizes.xs,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 4,
+  },
+  // Actions container — pinned at bottom, outside ScrollView
+  actionsContainer: {
+    padding: MODAL_PADDING,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
   },
   downloadButton: {
     flexDirection: 'row',
@@ -363,17 +380,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: Colors.dark.primary,
     borderRadius: 14,
-    paddingVertical: 14,
-    marginBottom: 12,
+    paddingVertical: IS_SMALL_SCREEN ? 11 : 14,
+    marginBottom: 10,
   },
   downloadButtonText: {
     color: '#fff',
-    fontSize: Typography.sizes.lg,
+    fontSize: IS_SMALL_SCREEN ? 14 : Typography.sizes.lg,
     fontWeight: Typography.weights.bold,
     marginLeft: 8,
   },
   progressContainer: {
-    marginBottom: 12,
+    marginBottom: 10,
   },
   progressTrack: {
     height: 8,
