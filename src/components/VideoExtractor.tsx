@@ -271,6 +271,7 @@ const BLOCKED_DOMAINS = [
   'effectivecpmnetwork.com',
   'xrnrhowppgvxdhm.com',
   'warehouses2120.net',
+  'faselplus.cc',
 ];
 
 // ── Allowed domains ──────────────────────────────────────────────────────────
@@ -278,6 +279,7 @@ const ALLOWED_DOMAINS = [
   // FaselHD page domains (all known legacy + current)
   'fasel-hd.cam',
   'fasel-hd.co',
+  'faselhd.cc',
   'faselhd.com',
   'faselhd.tv',
   'faselhdx.bid',
